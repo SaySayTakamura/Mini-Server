@@ -53,7 +53,7 @@ namespace MiniServer.Server
 
             //Creates the default wwwroot directory and assigns it properly
             //As UseStaticFiles doesn't do any of that
-            //Note that we do the assignment manuall, using the SetCustomPath function is not viable
+            //Note that we do the assignment manually, using the SetCustomPath function is not viable
             //As _Builder has not been assigned a value yet and using builder.WebHost.UseWebRoot(path)
             //Crashes the app as it reports that it's not supported
             //So... Leave the SetCustomPath Functions to really set a new/custom path for the app's webroot

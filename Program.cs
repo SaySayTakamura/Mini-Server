@@ -44,47 +44,6 @@ namespace WebServer
             {
                 context.Response.ContentType = "text/html; charset=utf-8";
                 await context.Response.SendFileAsync(file);
-                
-                /*
-                //In case of issue, try this
-                //https://stackoverflow.com/questions/51368919/unable-to-write-to-httpcontexts-response-body-in-asp-net-core-2-1s-middleware
-                var iter = 0;
-                checkpoint:
-                try
-                {
-
-                    if (!context.Response.HasStarted)
-                    {
-                        context.Response.ContentType = "text/html; charset=utf-8";
-                        await context.Response.SendFileAsync(file);
-                    }
-
-                }
-                catch (Exception e)
-                {
-                    if (iter != 4)
-                    {
-                        server.GetApplication().Logger.LogError($"An error has occurred\nError: {e}\n\nTrying Again\n");
-                        iter++;
-                        goto checkpoint;
-                    }
-                    else
-                    {
-                        if (!context.Response.HasStarted)
-                        {
-                            //IFeatureCollection has been disposed.
-                            server.GetApplication().Logger.LogError($"Critical Error has occurred:\nError: {e}\n\nClosing Connection");
-                            context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                        }
-
-                        //var stream = new MemoryStream();
-                        //var writer = new StreamWriter(stream);
-                        //writer.Write("400 - Bad Request");
-
-                        //context.Response.Body = stream;
-                    }
-                }
-                */
             }
             else
             {
@@ -104,34 +63,5 @@ namespace WebServer
                 }
             }
         }
-
-
-        //Deleted function
-        /* static async void HandlePage(HttpContext context)
-        {
-            var file = $"{Environment.CurrentDirectory}/wwwroot/index.html";
-            if (File.Exists(file))
-            {
-                context.Response.ContentType = "text/html; charset=utf-8";
-                await context.Response.SendFileAsync(file);
-            }
-            else
-            {
-                //If a page is not found, try to find a custom fallback 404 page
-                //if even that fails, retunrn plain text.
-                var fallback = $"{Environment.CurrentDirectory}/wwwroot/404.html";
-                if (File.Exists(fallback))
-                {
-                    context.Response.StatusCode = 404;
-                    context.Response.ContentType = "text/html; charset=utf-8";
-                    await context.Response.SendFileAsync(fallback);
-                }
-                else
-                {
-                    context.Response.StatusCode = 404;
-                    await context.Response.WriteAsync("Page not Found :c");
-                }
-            }
-        } */
     }
 }

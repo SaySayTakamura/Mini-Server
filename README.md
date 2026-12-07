@@ -4,8 +4,6 @@ A minimal C# Web-Server for small services.
 # Features
 - Minimal Styled Functions, run a sample server within 5 lines of code.
 - Fully documented and ready to use.
-- Certificates can be used by passing two strings to a class.
-    - Or not passing anything and just using [Dev Certificates](#HTTPS).
 - Example included.
 - Fancy Logging.
 
@@ -32,32 +30,6 @@ The previous example:
 - Run the server.
 
 Access it using `localhost:5000` and see the magic happens.
-
-# HTTPS
-If you want to run HTTPS but doesn't have a valid certificate, use the `dotnet` command:
-```powershell
-dotnet dev-certs https --check
-```
-If it shows some certificate, check if it is Trusted and Valid using:
-```powershell
-dotnet dev-certs https --check --trust
-```
-_____________________________________
-Now, if no certificate shows up, use:
-```powershell
-dotnet dev-certs https --trust
-```
-This creates a simple dev certificate, and better, you don't even have to load it, just add:
-``` C#
-server.AddConnection(ConnectionType.HTTPS, 5001);
-```
-This will launch your server on HTTPS as well.
-_____________________________________
-If you have a valid certificate is just as simple:
-``` C#
-server.AddConnection(ConnectionType.HTTPS, 5001, new ("CertificateFile.pfx", "super_secret_password"));
-```
-Done, this will load a certificate into a new CertificateData class and be passed to the Function.
 
 # Contributing
 If you find any bug or exploitable code, please open an issue, i'd be happy to look into that.

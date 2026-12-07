@@ -90,7 +90,7 @@ namespace WebServer
             {
                 //If a page is not found, try to find a custom fallback 404 page
                 //if even that fails, retunrn plain text.
-                var fallback = $"{Environment.CurrentDirectory}/wwwroot/404.html";
+                var fallback = $"{server.GetWebRootPath()}/404.html";
                 if (File.Exists(fallback))
                 {
                     context.Response.StatusCode = 404;

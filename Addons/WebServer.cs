@@ -51,6 +51,21 @@ namespace MiniServer.Server
                 builder.Logging.AddProvider(new InternalLoggerProvider(InternalLogger));
             }
 
+            //Creates the default wwwroot directory and assigns it properly
+            //As UseStaticFiles doesn't do any of that
+            //Note that we do the assignment manuall, using the SetCustomPath function is not viable
+            //As _Builder has not been assigned a value yet and using builder.WebHost.UseWebRoot(path)
+            //Crashes the app as it reports that it's not supported
+            //So... Leave the SetCustomPath Functions to really set a new/custom path for the app's webroot
+            if (!Directory.Exists($"{AppContext.BaseDirectory}/wwwroot"))
+            {
+                Console.WriteLine("WebRoot directory does not exists, creating one...");
+                Directory.CreateDirectory($"{AppContext.BaseDirectory}/wwwroot");
+                Console.WriteLine("Done!");
+            }
+            builder.Environment.WebRootPath = $"{AppContext.BaseDirectory}wwwroot";
+            builder.Environment.WebRootFileProvider = new PhysicalFileProvider(builder.Environment.WebRootPath);
+
             _Builder = builder;
         }
 
@@ -58,12 +73,12 @@ namespace MiniServer.Server
         //Before building
         //Sets a custom path for your site
         //Docker: This sets the path INSIDE the container, not outside of it, Host Mounts are up to you,
-        public void SetCustomPath(string path = "/site")
+        public void SetCustomPath(string path = "site")
         {
             //Defines a default path for the wwwroot path
             //https://learn.microsoft.com/en-us/aspnet/core/fundamentals/static-files?view=aspnetcore-9.0
             //GPT also helped
-            _Builder.Environment.WebRootPath = $"{Environment.CurrentDirectory}{path}";
+            _Builder.Environment.WebRootPath = $"{AppContext.BaseDirectory}{path}";
             _Builder.Environment.WebRootFileProvider = new PhysicalFileProvider(_Builder.Environment.WebRootPath);
         }
 
@@ -117,6 +132,7 @@ namespace MiniServer.Server
                 await next();
             });
 
+
             //app.UseDefaultFiles(); 
 
             //Blocks html requests
@@ -127,7 +143,10 @@ namespace MiniServer.Server
             app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogWarning("Started the Server"));
             app.Lifetime.ApplicationStopping.Register(() => app.Logger.LogWarning("Stopping Server...."));
             app.Lifetime.ApplicationStopped.Register(() => app.Logger.LogWarning("Server Has Stopped")); //Optional
+            
+            
 
+            /*
             if (Directory.Exists($"{Environment.CurrentDirectory}/site"))
             {
                 app.Logger.LogInformation("Site Directory already exists.");
@@ -141,6 +160,7 @@ namespace MiniServer.Server
                 Directory.CreateDirectory($"{Environment.CurrentDirectory}/site");
                 app.Logger.LogWarning("Done!");
             }
+            */
 
             _App = app;
         }

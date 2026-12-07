@@ -1,34 +1,20 @@
 ﻿using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Logging;
-using Addons.Logging;
+using MiniServer.Logging;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.FileProviders;
+using System.Threading.RateLimiting;
 
-namespace Addons.Server.Provider
+namespace MiniServer.Server
 {
-    //Connection Type Class
-    //Used for defining connections in the server setup.
-    public enum ConnectionType
+    public enum EndpointType
     {
-        HTTP = 0,
-        HTTPS
-    }
+        GET = 0,
+        POST,
+        PUT,
+        DELETE
 
-    //Certificate Data Class
-    //Defines the data required to load a form with 'listenOptions.UseHttps'
-    public class CertifcateData
-    {
-        public string c_Path;
-        public string c_Password;
-        public CertifcateData()
-        {
-            c_Path = "";
-            c_Password = "";
-        }
-        public CertifcateData(string path, string password)
-        {
-            c_Path = path;
-            c_Password = password;
-        }
     }
 
     //Web Server Instance Class
@@ -67,6 +53,41 @@ namespace Addons.Server.Provider
 
             _Builder = builder;
         }
+
+
+        //Before building
+        //Sets a custom path for your site
+        //Docker: This sets the path INSIDE the container, not outside of it, Host Mounts are up to you,
+        public void SetCustomPath(string path = "/site")
+        {
+            //Defines a default path for the wwwroot path
+            //https://learn.microsoft.com/en-us/aspnet/core/fundamentals/static-files?view=aspnetcore-9.0
+            //GPT also helped
+            _Builder.Environment.WebRootPath = $"{Environment.CurrentDirectory}{path}";
+            _Builder.Environment.WebRootFileProvider = new PhysicalFileProvider(_Builder.Environment.WebRootPath);
+        }
+
+        //Before Building
+        //Adds a Global Rate Limit per user
+        public void AddRateLimit()
+        {
+            //Taken from:
+            //https://learn.microsoft.com/en-us/aspnet/core/performance/rate-limit?view=aspnetcore-9.0
+            _Builder.Services.AddRateLimiter(options =>
+            {
+                options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.User.Identity?.Name ?? httpContext.Request.Headers.Host.ToString(),
+                factory: partition => new FixedWindowRateLimiterOptions
+                {
+                    AutoReplenishment = true,
+                    PermitLimit = 10,
+                    QueueLimit = 0,
+                    Window = TimeSpan.FromMinutes(1)
+                }));
+            });
+        }
+
         /// <summary>
         /// Builds the Application settings and sets up extra things (such as Directories).
         /// </summary>
@@ -81,17 +102,36 @@ namespace Addons.Server.Provider
             {
                 var logger = app.Logger;
                 logger.LogWarning("Request Received:\n  Method: {method}\n  Path: {path}\n  Connection Address: {remote}", context.Request.Method, context.Request.Path, context.Connection.RemoteIpAddress);
+
+                //Blocks direct HTML requests
+                //Not so necessary but it keeps the URL schema clean
+                //Only doing direct requests for resource files (.js/.css and such)
+                //if (context.Request.Path.Value!.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+                //{
+                //    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                //    await context.Response.WriteAsync("ACCESS - DENIED!");
+                //    return;
+                //}
+                
+
                 await next();
             });
 
-            app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogInformation("Started the Server"));
+            //app.UseDefaultFiles(); 
+
+            //Blocks html requests
+            //TODO: Check error when returning file
+            app.UseStaticFiles();
+            app.UseRateLimiter();
+
+            app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogWarning("Started the Server"));
             app.Lifetime.ApplicationStopping.Register(() => app.Logger.LogWarning("Stopping Server...."));
-            app.Lifetime.ApplicationStopped.Register(() => app.Logger.LogCritical("Server Has Stopped")); //Optional
+            app.Lifetime.ApplicationStopped.Register(() => app.Logger.LogWarning("Server Has Stopped")); //Optional
 
             if (Directory.Exists($"{Environment.CurrentDirectory}/site"))
             {
                 app.Logger.LogInformation("Site Directory already exists.");
-                app.Logger.LogInformation("All HTML and derivative files should go inside this folder.");
+                app.Logger.LogInformation($"All HTML and derivative files should go inside this folder. ({Environment.CurrentDirectory}/site)");
 
             }
             else
@@ -108,51 +148,49 @@ namespace Addons.Server.Provider
         /// <summary>
         /// Adds an Endpoint to the Application.
         /// </summary>
+        /// <param name="endpoint_type"> An enum defining the CRUD operation type will be defined for the provided endpoint. </param>
         /// <param name="endpoint"> A string of the route, don't include addresses here. </param>
         /// <param name="function"> A Function to be called once this Endpoint is reached, useful for loading pages separetly. </param>
-        public void AddEndpoint(string endpoint, Delegate function)
+        public RouteHandlerBuilder? AddEndpoint(EndpointType endpoint_type, string endpoint, Delegate function)
         {
-            _App!.MapGet(endpoint, function);
+            switch (endpoint_type)
+            {
+                case EndpointType.GET:
+                    return _App!.MapGet(endpoint, function);
+                case EndpointType.POST:
+                    return _App!.MapPost(endpoint, function);
+                case EndpointType.PUT:
+                    return _App!.MapPut(endpoint, function);
+                case EndpointType.DELETE:
+                    return _App!.MapDelete(endpoint, function);
+                default:
+                    return null;
+            }
         }
+
+        /*
+        public void TestEndpoint()
+        {
+            _App.MapPost("/echo", async (HttpRequest req) =>
+            {
+                using var sr = new StreamReader(req.Body);
+                var body = await sr.ReadToEndAsync();
+                _App.Logger.LogInformation(body);
+                return Results.Json(new { message = "Success!" });
+            });
+        }
+        */
 
 
         /// <summary>
-        /// Adds a connection type to the Application Settings.
+        /// Adds a connection to the Application Settings, for HTTPS we recommend a reverse proxy such as nginx
         /// </summary>
-        /// <param name="connectionType"> HTTPS or HTTP </param>
         /// <param name="port"> Which port on your system you want to bind your address to. </param>
-        /// <param name="cert"> Certificate Loader Data, such as filename and password. </param>
-        public void AddConnection(ConnectionType connectionType, int port, CertifcateData? cert = null)
+        public void AddConnection(int port)
         {
             _Builder.WebHost.ConfigureKestrel(options =>
             {
-                switch (connectionType)
-                {
-                    //Setups HTTP port
-                    case ConnectionType.HTTP:
-                        options.ListenAnyIP(port);
-                        break;
-                    //Setups an HTTPS Connection
-                    //Might use the Default dev certficate from DOT Net
-                    //Use 'dotnet dev-certs https --check' to see your active certificates
-                    //You can alsoprovide an HTTPS certificate
-                    //Like a PFX file for instance, construct a CertificateData and pass it to the function
-                    case ConnectionType.HTTPS:
-                        options.ListenAnyIP(port, listenOptions =>
-                        {
-                            if (cert == null)
-                            {
-                                listenOptions.UseHttps();
-                            }
-                            else
-                            {
-                                listenOptions.UseHttps(cert.c_Path, cert.c_Password);
-                            }
-                        });
-                        break;
-                    default:
-                        break;
-                }
+                options.ListenAnyIP(port);
             });
         }
         /* public void Run(string ip, string port)
@@ -178,6 +216,10 @@ namespace Addons.Server.Provider
         public WebApplication GetApplication()
         {
             return _App!;
+        }
+        public string GetWebRootPath()
+        {
+            return _App!.Environment.WebRootPath;
         }
         /// <summary>
         /// Gets the Application Builder, don't use further than App.Build();

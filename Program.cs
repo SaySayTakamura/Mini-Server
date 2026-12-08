@@ -15,7 +15,7 @@ namespace WebServer
             //Builds current configs
             server.Build();
 
-            Console.WriteLine($"Application Web Root Path - {server.GetWebRootPath()}");
+            //Console.WriteLine($"Application Web Root Path - {server.GetWebRootPath()}");
 
             //Endpoint definitions:
 

@@ -23,6 +23,7 @@ namespace MiniServer.Server
         private bool _useInternalLogger = false;
         private WebApplication? _App;
         private protected WebApplicationBuilder _Builder;
+        private bool _useRateLimiter = false;
 
         /// <summary>
         /// Constructor.
@@ -56,6 +57,7 @@ namespace MiniServer.Server
             //Note that we do the assignment manually, using the SetCustomPath function is not viable
             //As _Builder has not been assigned a value yet and using builder.WebHost.UseWebRoot(path)
             //Crashes the app as it reports that it's not supported
+            //(Note: also, i didn't like to use SetCustomPath right after assigning a value to the builder *pouts*)
             //So... Leave the SetCustomPath Functions to really set a new/custom path for the app's webroot
             if (!Directory.Exists($"{AppContext.BaseDirectory}/wwwroot"))
             {
@@ -100,6 +102,7 @@ namespace MiniServer.Server
                     QueueLimit = 0,
                     Window = TimeSpan.FromMinutes(1)
                 }));
+                _useRateLimiter = true;
             });
         }
 
@@ -138,7 +141,11 @@ namespace MiniServer.Server
             //Blocks html requests
             //TODO: Check error when returning file
             app.UseStaticFiles();
-            app.UseRateLimiter();
+
+            if (_useRateLimiter)
+            {
+                app.UseRateLimiter();
+            }
 
             app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogWarning("Started the Server"));
             app.Lifetime.ApplicationStopping.Register(() => app.Logger.LogWarning("Stopping Server...."));
